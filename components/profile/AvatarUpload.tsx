@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/services/supabase/client'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/use-toast'
@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/use-toast'
 export function AvatarUpload() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const supabase = createClient()
+  const queryClient = useQueryClient()
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -67,6 +68,7 @@ export function AvatarUpload() {
       if (updateError) throw updateError
 
       setAvatarUrl(publicUrl)
+      await queryClient.invalidateQueries({ queryKey: ['user-profile'] })
       toast({
         title: "Success",
         description: "Avatar updated successfully",

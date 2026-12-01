@@ -55,7 +55,9 @@ export default function PromptsPage() {
       if (error) throw error
       return data.map(prompt => ({
         ...prompt,
-        category: prompt.category ? prompt.category[0] : null
+        category: Array.isArray(prompt.category)
+          ? (prompt.category[0] ?? null)
+          : (prompt.category ?? null)
       })) as Prompt[]
     },
   })

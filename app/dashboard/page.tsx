@@ -9,6 +9,7 @@ import { Loader2 } from 'lucide-react'
 import { PageBackground } from '@/components/ui/PageBackground'
 import { Progress } from "@/components/ui/progress"
 import { CalendarDays, Sparkles, CheckCircle } from 'lucide-react'
+import { formatStatusLabel } from '@/lib/utils'
 
 export default function DashboardPage() {
   const supabase = createClient()
@@ -16,14 +17,21 @@ export default function DashboardPage() {
   const { data: stats, isLoading } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: async () => {
-      const [projectsCount, tasksCount] = await Promise.all([
+      const [projectsRes, tasksRes] = await Promise.all([
         supabase.from('projects').select('*', { count: 'exact' }),
         supabase.from('tasks').select('*', { count: 'exact' }),
       ])
 
+      const projectsList = projectsRes.data || []
+      const tasksList = tasksRes.data || []
+      const completedProjects = projectsList.filter((p: any) => p.status === 'completed').length
+      const completedTasks = tasksList.filter((t: any) => t.status === 'done').length
+
       return {
-        totalProjects: projectsCount.count || 0,
-        totalTasks: tasksCount.count || 0,
+        totalProjects: projectsRes.count || projectsList.length,
+        totalTasks: tasksRes.count || tasksList.length,
+        projectCompletion: projectsList.length > 0 ? Math.round((completedProjects / projectsList.length) * 100) : 0,
+        taskCompletion: tasksList.length > 0 ? Math.round((completedTasks / tasksList.length) * 100) : 0,
       }
     },
   })
@@ -101,7 +109,7 @@ export default function DashboardPage() {
             <Card>
               <CardHeader className="text-sm font-medium">Project Completion</CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">50%</div>
+                <div className="text-2xl font-bold">{stats?.projectCompletion ?? 0}%</div>
               </CardContent>
             </Card>
             <Card>
@@ -113,7 +121,7 @@ export default function DashboardPage() {
             <Card>
               <CardHeader className="text-sm font-medium">Task Completion</CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">40%</div>
+                <div className="text-2xl font-bold">{stats?.taskCompletion ?? 0}%</div>
               </CardContent>
             </Card>
           </div>
@@ -183,11 +191,11 @@ export default function DashboardPage() {
                         <p className="text-xs text-gray-500">{milestone.date}</p>
                       </div>
                       <span className={`text-xs px-2 py-1 rounded-full ${
-                        milestone.status === 'completed' ? 'bg-green-500/20 text-green-400' :
-                        milestone.status === 'in_progress' ? 'bg-blue-500/20 text-blue-400' :
-                        'bg-gray-500/20 text-gray-400'
+                        milestone.status === 'completed' ? 'bg-emerald-500/15 text-emerald-300' :
+                        milestone.status === 'in_progress' ? 'bg-violet-500/15 text-violet-300' :
+                        'bg-sky-500/15 text-sky-300'
                       }`}>
-                        {milestone.status}
+                        {formatStatusLabel(milestone.status)}
                       </span>
                     </div>
                   ))}

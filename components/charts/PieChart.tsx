@@ -1,11 +1,18 @@
 'use client'
 
-import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Legend } from 'recharts'
+import {
+  PieChart as RechartsPieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Legend,
+  Tooltip,
+} from 'recharts'
 
 const data = [
-  { name: 'Todo', value: 4, color: '#3b82f6' },
-  { name: 'In Progress', value: 3, color: '#22c55e' },
-  { name: 'Done', value: 2, color: '#eab308' },
+  { name: 'To Do', value: 2, color: '#38BDF8' },
+  { name: 'In Progress', value: 2, color: '#8B5CF6' },
+  { name: 'Completed', value: 2, color: '#10B981' },
 ]
 
 export function PieChart() {
@@ -16,17 +23,29 @@ export function PieChart() {
           data={data}
           cx="50%"
           cy="50%"
-          innerRadius={60}
-          outerRadius={80}
-          paddingAngle={5}
+          innerRadius={64}
+          outerRadius={88}
+          paddingAngle={4}
           dataKey="value"
+          stroke="none"
         >
           {data.map((entry, index) => (
             <Cell key={`cell-${index}`} fill={entry.color} />
           ))}
         </Pie>
-        <Legend />
+        <Tooltip
+          contentStyle={{
+            backgroundColor: '#14161F',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            borderRadius: '8px',
+            color: '#F9FAFB',
+          }}
+          itemStyle={{ color: '#F9FAFB' }}
+        />
+        <Legend
+          wrapperStyle={{ fontSize: '13px', color: '#D1D5DB' }}
+        />
       </RechartsPieChart>
     </ResponsiveContainer>
   )
-} 
+}

@@ -56,10 +56,18 @@ export function CreateProject({ open, onClose, project }: CreateProjectProps) {
   const selectedTheme = watch('theme')
 
   React.useEffect(() => {
+    if (!open) return
     if (project) {
       reset(project)
+    } else {
+      reset({
+        name: '',
+        description: '',
+        status: 'todo',
+        theme: 'amethyst',
+      })
     }
-  }, [project, reset])
+  }, [project, open, reset])
 
   const onSubmit = async (data: ProjectFormValues) => {
     try {
@@ -92,6 +100,9 @@ export function CreateProject({ open, onClose, project }: CreateProjectProps) {
       }
 
       queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      queryClient.invalidateQueries({ queryKey: ['project-milestones'] })
+      queryClient.invalidateQueries({ queryKey: ['project-detail'] })
       reset()
       onClose()
     } catch (error: any) {

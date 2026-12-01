@@ -42,8 +42,9 @@ export function DashboardStats() {
 
       const total = tasks.length
       const completed = tasks.filter(task => task.status === 'done').length
-      const inProgress = tasks.filter(task => task.status === 'in-progress').length
+      const inProgress = tasks.filter(task => task.status === 'in_progress').length
       const dueThisWeek = tasks.filter(task => {
+        if (!task.due_date) return false
         const dueDate = new Date(task.due_date)
         return dueDate >= now && dueDate <= weekEnd
       }).length

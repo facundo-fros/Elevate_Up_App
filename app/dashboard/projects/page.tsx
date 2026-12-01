@@ -39,7 +39,11 @@ export default function ProjectsPage() {
 
       if (error) throw error
 
-      await queryClient.invalidateQueries({ queryKey: ['projects'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] }),
+        queryClient.invalidateQueries({ queryKey: ['project-milestones'] }),
+      ])
       
       toast({
         title: "Success",

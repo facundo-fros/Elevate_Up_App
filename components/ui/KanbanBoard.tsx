@@ -75,7 +75,13 @@ export function KanbanBoard({ tasks, onEdit, onDelete }: KanbanBoardProps) {
 
       if (error) throw error
 
-      await queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['task-stats'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] }),
+        queryClient.invalidateQueries({ queryKey: ['recent-tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['project-tasks'] }),
+      ])
       
       toast({
         title: "Success",
@@ -115,6 +121,10 @@ export function KanbanBoard({ tasks, onEdit, onDelete }: KanbanBoardProps) {
                         <MoreVerticalIcon className="h-4 w-4 text-gray-400" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => onEdit(task)}>
+                          <PencilIcon className="h-3.5 w-3.5 mr-2" />
+                          Edit
+                        </DropdownMenuItem>
                         {columns.map(col => (
                           <DropdownMenuItem
                             key={col.id}

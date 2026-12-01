@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createClient } from '@/services/supabase/client'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
 import { profileSchema, type ProfileFormValues } from '@/lib/validations/profile'
-import { Loader2Icon, UserIcon, KeyIcon } from 'lucide-react'
+import { Loader2Icon, UserIcon, MailIcon } from 'lucide-react'
 import { AvatarUpload } from '@/components/profile/AvatarUpload'
 import { useToast } from '@/components/ui/use-toast'
 
@@ -25,13 +26,14 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(false)
   const { toast } = useToast()
   const supabase = createClient()
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<Profile | null>(null)
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-    setValue
+    setValue,
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
   })
@@ -45,10 +47,9 @@ export default function ProfilePage() {
           .select('*')
           .eq('id', authUser.id)
           .single()
-        
+
         if (profile) {
           setUser(profile)
-          // Pre-fill the form with existing data
           setValue('fullName', profile.full_name || '')
         }
       }
@@ -65,28 +66,23 @@ export default function ProfilePage() {
         .from('profiles')
         .update({
           full_name: data.fullName,
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
         })
         .eq('id', user.id)
 
       if (updateError) throw updateError
 
-      if (data.newPassword) {
-        const { error: passwordError } = await supabase.auth.updateUser({
-          password: data.newPassword,
-        })
-        if (passwordError) throw passwordError
-      }
+      await queryClient.invalidateQueries({ queryKey: ['user-profile'] })
 
       toast({
-        title: "Profile updated",
-        description: "Your profile has been updated successfully.",
+        title: 'Profile updated',
+        description: 'Your demo profile has been updated locally.',
       })
     } catch (error: any) {
       toast({
-        title: "Error",
+        title: 'Error',
         description: error.message,
-        variant: "destructive",
+        variant: 'destructive',
       })
     } finally {
       setLoading(false)
@@ -95,11 +91,11 @@ export default function ProfilePage() {
 
   return (
     <div className="container max-w-2xl py-8">
-      <Card>
+      <Card className="bg-[#14161F]/95 border border-white/10">
         <CardHeader>
           <h1 className="text-2xl font-bold">Profile Settings</h1>
           <p className="text-muted-foreground">
-            Update your profile information and password
+            Customize your interactive demo profile (no password required)
           </p>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -125,20 +121,19 @@ export default function ProfilePage() {
             <div className="space-y-2">
               <div className="relative">
                 <Input
-                  id="newPassword"
-                  type="password"
-                  placeholder="New Password (optional)"
-                  className="pl-8"
-                  {...register('newPassword')}
+                  id="email"
+                  value={user?.email || 'alex.rivera@elevateup.io'}
+                  disabled
+                  className="pl-8 opacity-70"
                 />
-                <KeyIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <MailIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               </div>
-              {errors.newPassword && (
-                <p className="text-sm text-destructive">{errors.newPassword.message}</p>
-              )}
+              <p className="text-xs text-muted-foreground">
+                Demo workspace account — changes persist in your browser session.
+              </p>
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full bg-purple-600 hover:bg-purple-700" disabled={loading}>
               {loading ? (
                 <>
                   <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
@@ -153,4 +148,4 @@ export default function ProfilePage() {
       </Card>
     </div>
   )
-} 
+}

@@ -33,6 +33,10 @@ export default function LoginPage() {
     reset,
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: 'alex.rivera@elevateup.io',
+      password: 'demo-password',
+    },
   })
 
   const supabase = createClient()

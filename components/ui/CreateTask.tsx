@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import * as z from 'zod'
 import React from 'react'
-import { Loader2Icon } from 'lucide-react'
+import { Loader2Icon, Trash2 } from 'lucide-react'
 import type { Task } from '@/types/task'
 
 const taskSchema = z.object({
@@ -34,10 +34,25 @@ type TaskFormValues = z.infer<typeof taskSchema>
 interface CreateTaskProps {
   open: boolean
   onClose: () => void
-  task?: Task | null
+  task?: Partial<Task> | null
+  defaultDueDate?: string
+  onDelete?: (id: string) => Promise<void>
 }
 
-export function CreateTask({ open, onClose, task }: CreateTaskProps) {
+function toDateInputValue(value?: string | null): string {
+  if (!value) return ''
+  return value.length >= 10 ? value.slice(0, 10) : value
+}
+
+function toStoredDueDate(value?: string): string | undefined {
+  if (!value) return undefined
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return `${value}T12:00:00.000Z`
+  }
+  return value
+}
+
+export function CreateTask({ open, onClose, task, defaultDueDate, onDelete }: CreateTaskProps) {
   const queryClient = useQueryClient()
   const supabase = createClient()
 
@@ -58,87 +73,124 @@ export function CreateTask({ open, onClose, task }: CreateTaskProps) {
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors, isSubmitting },
     reset,
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskSchema),
     defaultValues: {
+      title: '',
+      description: '',
       status: 'todo',
-      ...(task && {
-        ...task,
-        urgency: task.urgency || 'none',
-        due_date: task.due_date || undefined
-      })
-    }
+      project_id: '',
+      due_date: defaultDueDate || '',
+      urgency: 'none',
+    },
   })
 
   React.useEffect(() => {
-    if (task) {
+    if (!open) return
+
+    if (task?.id) {
       reset({
-        ...task,
-        urgency: task.urgency || 'none',
-        due_date: task.due_date || undefined
+        title: task.title || '',
+        description: task.description || '',
+        status: (task.status as TaskFormValues['status']) || 'todo',
+        project_id: task.project_id || projects?.[0]?.id || '',
+        urgency: (task.urgency as TaskFormValues['urgency']) || 'none',
+        due_date: toDateInputValue(task.due_date),
+      })
+    } else {
+      reset({
+        title: '',
+        description: '',
+        status: 'todo',
+        project_id: projects?.[0]?.id || '',
+        urgency: 'medium',
+        due_date: defaultDueDate || new Date().toISOString().slice(0, 10),
       })
     }
-  }, [task, reset])
+  }, [task, defaultDueDate, open, projects, reset])
+
+  const invalidateRelated = () => {
+    queryClient.invalidateQueries({ queryKey: ['tasks'] })
+    queryClient.invalidateQueries({ queryKey: ['task-stats'] })
+    queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+    queryClient.invalidateQueries({ queryKey: ['recent-tasks'] })
+    queryClient.invalidateQueries({ queryKey: ['project-tasks'] })
+    queryClient.invalidateQueries({ queryKey: ['project-detail'] })
+  }
 
   const onSubmit = async (data: TaskFormValues) => {
     try {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error('Not authenticated')
 
+      const payload = {
+        ...data,
+        due_date: toStoredDueDate(data.due_date),
+      }
+
       if (task?.id) {
-        // Update existing task
         const { error } = await supabase
           .from('tasks')
-          .update(data)
+          .update(payload)
           .eq('id', task.id)
 
         if (error) throw error
 
         toast({
-          title: "Success",
-          description: "Task updated successfully",
+          title: 'Success',
+          description: 'Task updated successfully',
         })
       } else {
-        // Create new task
         const { error } = await supabase
           .from('tasks')
           .insert([{
-            ...data,
+            ...payload,
             user_id: user.id,
           }])
 
         if (error) throw error
 
         toast({
-          title: "Success",
-          description: "Task created successfully",
+          title: 'Success',
+          description: 'Task created successfully',
         })
       }
 
-      queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      invalidateRelated()
       reset()
       onClose()
     } catch (error: any) {
       toast({
-        title: "Error",
+        title: 'Error',
         description: error.message,
-        variant: "destructive",
+        variant: 'destructive',
       })
     }
   }
 
+  const handleDeleteClick = async () => {
+    if (!task?.id || !onDelete) return
+    await onDelete(task.id)
+    invalidateRelated()
+    onClose()
+  }
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[440px] bg-[#14161F] border-white/10 text-white">
         <DialogHeader>
-          <DialogTitle>{task ? 'Update Task' : 'Create Task'}</DialogTitle>
+          <DialogTitle>{task?.id ? 'Update Task' : 'Create Task'}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <label htmlFor="project">Project</label>
-            <Select onValueChange={(value) => setValue('project_id', value)}>
+            <label htmlFor="project" className="text-sm font-medium text-gray-200">Project</label>
+            <Select
+              value={watch('project_id') || ''}
+              onValueChange={(value) => setValue('project_id', value, { shouldValidate: true })}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Select project" />
               </SelectTrigger>
@@ -156,75 +208,95 @@ export function CreateTask({ open, onClose, task }: CreateTaskProps) {
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="title">Title</label>
-            <Input id="title" {...register('title')} />
+            <label htmlFor="title" className="text-sm font-medium text-gray-200">Title</label>
+            <Input id="title" placeholder="e.g. Follow up with Enterprise prospect" {...register('title')} />
             {errors.title && (
               <p className="text-sm text-red-500">{errors.title.message}</p>
             )}
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="description">Description</label>
-            <Textarea id="description" {...register('description')} />
+            <label htmlFor="description" className="text-sm font-medium text-gray-200">Description</label>
+            <Textarea id="description" placeholder="Add notes, agenda, or next steps..." {...register('description')} />
             {errors.description && (
               <p className="text-sm text-red-500">{errors.description.message}</p>
             )}
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor="status">Status</label>
-            <Select onValueChange={(value: "todo" | "in_progress" | "done") => setValue('status', value)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todo">Todo</SelectItem>
-                <SelectItem value="in_progress">In Progress</SelectItem>
-                <SelectItem value="done">Done</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <label htmlFor="status" className="text-sm font-medium text-gray-200">Status</label>
+              <Select
+                value={watch('status') || 'todo'}
+                onValueChange={(value: 'todo' | 'in_progress' | 'done') => setValue('status', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todo">To Do</SelectItem>
+                  <SelectItem value="in_progress">In Progress</SelectItem>
+                  <SelectItem value="done">Done</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="urgency" className="text-sm font-medium text-gray-200">Urgency</label>
+              <Select
+                value={watch('urgency') || 'none'}
+                onValueChange={(value) => setValue('urgency', value as 'high' | 'medium' | 'low' | 'none')}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select urgency" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="urgency">Urgency</label>
-            <Select
-              onValueChange={(value) => setValue('urgency', value as 'high' | 'medium' | 'low' | 'none')}
-              defaultValue={task?.urgency || 'none'}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select urgency" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="high">High</SelectItem>
-                <SelectItem value="medium">Medium</SelectItem>
-                <SelectItem value="low">Low</SelectItem>
-                <SelectItem value="none">None</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="due_date">Due Date</label>
+            <label htmlFor="due_date" className="text-sm font-medium text-gray-200">Due Date</label>
             <Input type="date" id="due_date" {...register('due_date')} />
           </div>
 
-          <div className="flex justify-end space-x-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                  {task ? 'Updating...' : 'Creating...'}
-                </>
-              ) : (
-                task ? 'Update Task' : 'Create Task'
-              )}
-            </Button>
+          <div className="flex items-center justify-between pt-2">
+            {task?.id && onDelete ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleDeleteClick}
+                className="border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300"
+              >
+                <Trash2 className="h-4 w-4 mr-1.5" />
+                Delete
+              </Button>
+            ) : (
+              <div />
+            )}
+            <div className="flex space-x-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting} className="bg-purple-600 hover:bg-purple-700">
+                {isSubmitting ? (
+                  <>
+                    <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
+                    {task?.id ? 'Updating...' : 'Creating...'}
+                  </>
+                ) : (
+                  task?.id ? 'Update Task' : 'Create Task'
+                )}
+              </Button>
+            </div>
           </div>
         </form>
       </DialogContent>
     </Dialog>
   )
-} 
+}

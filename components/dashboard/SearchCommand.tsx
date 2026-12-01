@@ -58,7 +58,7 @@ export function SearchCommand() {
       </div>
 
       {searchResults && (searchResults.projects.length > 0 || searchResults.tasks.length > 0) && (
-        <div className="absolute top-full mt-2 w-full bg-[#1F2937] rounded-md shadow-lg border border-gray-800 overflow-hidden">
+        <div className="absolute top-full mt-2 w-full z-50 bg-[#14161F] rounded-md shadow-xl border border-white/10 overflow-hidden">
           {searchResults.projects.length > 0 && (
             <div className="p-2">
               <div className="text-xs text-gray-400 px-2 py-1">Projects</div>
@@ -66,7 +66,10 @@ export function SearchCommand() {
                 <button
                   key={project.id}
                   className="w-full text-left px-2 py-1.5 text-sm hover:bg-gray-800/50 rounded"
-                  onClick={() => router.push(`/dashboard/projects/${project.id}`)}
+                  onClick={() => {
+                    setSearchTerm('')
+                    router.push(`/dashboard/projects/${project.id}`)
+                  }}
                 >
                   {project.name}
                 </button>
@@ -80,7 +83,10 @@ export function SearchCommand() {
                 <button
                   key={task.id}
                   className="w-full text-left px-2 py-1.5 text-sm hover:bg-gray-800/50 rounded"
-                  onClick={() => router.push(`/dashboard/tasks?task=${task.id}`)}
+                  onClick={() => {
+                    setSearchTerm('')
+                    router.push('/dashboard/tasks')
+                  }}
                 >
                   {task.title}
                 </button>
